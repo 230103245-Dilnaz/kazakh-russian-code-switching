@@ -1,3 +1,5 @@
+> **Week 15 review note.** The numbers in this report match the stored result tables. Two statements do not: the method ordering under grouped CV is not the same (csaware_text 0.690 < standard 0.694), and the gain is not largest for MEDIUM density (MEDIUM gains least). See `docs/final_report.md` §7. The text below is kept unchanged as the historical Weeks 7–8 record.
+
 # Weeks 7-8: Preprocessing and Evaluation Framework
 
 ## 1. Dataset for subgroup analysis

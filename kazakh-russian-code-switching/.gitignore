@@ -1,0 +1,30 @@
+# Private comment-level data, folds, raw collections and text-bearing outputs: never commit.
+data/private/
+data/raw/
+archive/
+*.jsonl.gz
+# Except the public sampling metadata
+!data/sampling/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# A trained model contains vocabulary learned from private comments.
+# It is ignored by default; commit it only after the privacy review in models/README.md
+# (use: git add -f models/cs_detector.joblib).
+models/*.joblib
+
+# Notebook / tool outputs
+notebooks/figures/
+notebooks/tables/
+notebooks/figures_experiment/
+notebooks/tables_experiment/
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.DS_Store
+Thumbs.db

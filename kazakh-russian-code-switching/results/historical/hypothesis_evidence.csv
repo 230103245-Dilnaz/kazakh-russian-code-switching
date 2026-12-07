@@ -1,0 +1,17 @@
+hypothesis,scheme,quantity,value,reference_spread
+H1,stratified,macro-F1 fold mean: csaware_full - standard (LR word+char),0.036692,0.01217
+H1,stratified,configurations where csaware_full > standard,6.0,6.0
+H2,stratified,macro-F1 fold mean: csaware_text - standard (LR word+char),0.004202,0.017081
+H2,stratified,configurations where csaware_text > standard,4.0,6.0
+cost,stratified,specificity change in MONO: csaware_full - standard,-0.015476,
+H3,stratified,recall change in CS-LOW: csaware_full - standard,0.120915,
+H3,stratified,recall change in CS-MEDIUM: csaware_full - standard,0.114583,
+H3,stratified,recall change in CS-HIGH: csaware_full - standard,0.165517,
+H1,grouped,macro-F1 fold mean: csaware_full - standard (LR word+char),0.017131,0.025842
+H1,grouped,configurations where csaware_full > standard,6.0,6.0
+H2,grouped,macro-F1 fold mean: csaware_text - standard (LR word+char),-0.004073,0.027763
+H2,grouped,configurations where csaware_text > standard,2.0,6.0
+cost,grouped,specificity change in MONO: csaware_full - standard,-0.029614,
+H3,grouped,recall change in CS-LOW: csaware_full - standard,0.140523,
+H3,grouped,recall change in CS-MEDIUM: csaware_full - standard,0.097222,
+H3,grouped,recall change in CS-HIGH: csaware_full - standard,0.124138,

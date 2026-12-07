@@ -1,0 +1,358 @@
+diff --git a/partner/src/cs_detector.py b/partner/src/cs_detector.py
+new file mode 100644
+index 0000000..378aec9
+--- /dev/null
++++ b/partner/src/cs_detector.py
+@@ -0,0 +1,204 @@
++"""Final Kazakh-Russian code-switch detector (YES / NO).
++
++The final configuration is the one reported in the Weeks 7-8 study, fixed before
++any new run (no tuning on the evaluation folds):
++
++    preprocessing  : csaware_full
++                     (NFKC, placeholders, repeat squashing, homoglyph repair,
++                      Kazakh-letter folding + word-level language tags K/R/L/U/N
++                      + tag n-grams + numeric switch features)
++    representation : TF-IDF word (1-2) + char_wb (2-5)
++    classifier     : LogisticRegression(C=10, class_weight="balanced")
++
++Every learned step (language tagger, vectorisers, scaler, classifier) is fitted
++on the training comments only. Parameters are identical to `evaluation.py`, and
++`tests/test_detector.py` checks that the predictions are identical too.
++
++The saved artifact is a plain dict of scikit-learn objects and built-in types,
++so it can be loaded from this repository (`python src/predict_cs.py`) or from a
++copy of `src/` inside another project (for example `partner/src/` in the shared
++sentiment repository) without pickling custom classes.
++"""
++
++from __future__ import annotations
++
++import hashlib
++import platform
++from datetime import datetime, timezone
++from pathlib import Path
++
++import joblib
++import numpy as np
++import pandas as pd
++import sklearn
++from scipy import sparse
++from sklearn.feature_extraction.text import TfidfVectorizer
++from sklearn.linear_model import LogisticRegression
++from sklearn.preprocessing import StandardScaler
++
++try:  # imported as part of a package, e.g. partner.src.cs_detector
++    from .preprocessing import CodeSwitchAwarePreprocessor
++except ImportError:  # run from src/ or with src/ on sys.path
++    from preprocessing import CodeSwitchAwarePreprocessor
++
++FORMAT_VERSION = 1
++POSITIVE = "YES"
++NEGATIVE = "NO"
++CONFIG = {
++    "preprocessing": "csaware_full",
++    "representation": "word+char",
++    "model": "LR",
++    "word_tfidf": dict(analyzer="word", ngram_range=(1, 2), lowercase=False, min_df=2,
++                       sublinear_tf=True, token_pattern=r"(?u)\b\w+\b"),
++    "char_tfidf": dict(analyzer="char_wb", ngram_range=(2, 5), max_features=300_000,
++                       lowercase=False, min_df=2, sublinear_tf=True),
++    "tag_tfidf": dict(analyzer="word", token_pattern=r"\S+", ngram_range=(1, 3),
++                      lowercase=False, min_df=2, sublinear_tf=True),
++    "classifier": dict(C=10, class_weight="balanced", max_iter=2000),
++}
++_PREPROCESSOR_PARAMS = ("min_count", "margin", "alpha", "unk_prob")
++
++
++def _strip_pruned_vocabulary(vec) -> None:
++    """Remove `stop_words_` (every n-gram dropped by min_df / max_features).
++
++    scikit-learn keeps these terms only for introspection. In a model trained on
++    private comments they would store fragments of single comments, so they are
++    deleted before saving; prediction does not use them.
++    """
++    if hasattr(vec, "stop_words_"):
++        delattr(vec, "stop_words_")
++
++
++class CodeSwitchDetector:
++    """Binary code-switch detector with a fold-safe `fit` and portable `save`."""
++
++    def __init__(self, preprocessor_params: dict | None = None):
++        self.preprocessor_params = dict(preprocessor_params or {})
++        self.metadata: dict = {}
++
++    # ------------------------------------------------------------------ fit
++    def fit(self, texts, labels, language_labels):
++        """Fit on training comments.
++
++        texts           : comment_text_clean strings
++        labels          : "YES" / "NO"
++        language_labels : final_language_label of the same TRAINING comments
++                          (only KAZ / RUS rows are used to learn the tagger lexicon)
++        """
++        texts = [t if isinstance(t, str) else "" for t in texts]
++        labels = np.asarray(labels, dtype=object)
++        if set(labels) - {POSITIVE, NEGATIVE}:
++            raise ValueError("labels must be YES or NO")
++        self.preprocessor_ = CodeSwitchAwarePreprocessor(**self.preprocessor_params).fit(
++            texts, list(language_labels))
++        feats = self.preprocessor_.transform(texts)
++        self.word_vec_ = TfidfVectorizer(**CONFIG["word_tfidf"]).fit(feats["text_csaware"])
++        self.char_vec_ = TfidfVectorizer(**CONFIG["char_tfidf"]).fit(feats["text_csaware"])
++        self.tag_vec_ = TfidfVectorizer(**CONFIG["tag_tfidf"]).fit(feats["lang_seq"])
++        self.scaler_ = StandardScaler().fit(self._numeric(feats))
++        X = self._matrix(feats)
++        self.clf_ = LogisticRegression(**CONFIG["classifier"]).fit(X, labels)
++        for v in (self.word_vec_, self.char_vec_, self.tag_vec_, self.preprocessor_.vec_):
++            if v is not None:
++                _strip_pruned_vocabulary(v)
++        return self
++
++    # ------------------------------------------------------------- features
++    @staticmethod
++    def _numeric(feats: pd.DataFrame) -> np.ndarray:
++        num = feats[CodeSwitchAwarePreprocessor.FEATURE_COLUMNS]
++        return np.log1p(num.clip(lower=0))
++
++    def _matrix(self, feats: pd.DataFrame):
++        return sparse.hstack([
++            self.word_vec_.transform(feats["text_csaware"]),
++            self.char_vec_.transform(feats["text_csaware"]),
++            self.tag_vec_.transform(feats["lang_seq"]),
++            sparse.csr_matrix(self.scaler_.transform(self._numeric(feats))),
++        ]).tocsr()
++
++    def features(self, texts) -> pd.DataFrame:
++        texts = [t if isinstance(t, str) else "" for t in texts]
++        return self.preprocessor_.transform(texts)
++
++    # -------------------------------------------------------------- predict
++    def predict_proba_yes(self, texts) -> np.ndarray:
++        X = self._matrix(self.features(texts))
++        j = list(self.clf_.classes_).index(POSITIVE)
++        return self.clf_.predict_proba(X)[:, j]
++
++    def predict(self, texts) -> np.ndarray:
++        X = self._matrix(self.features(texts))
++        return self.clf_.predict(X)
++
++    def explain(self, text: str) -> dict:
++        """Per-token language tags and switch counts for one comment."""
++        f = self.features([text]).iloc[0]
++        return {
++            "tokens": f["text_csaware"].split(),
++            "tags": f["lang_seq"].split(),
++            "n_switch_KR": int(f["n_switch_KR"]),
++            "share_kazakh": round(float(f["p_K"]), 3),
++            "share_russian": round(float(f["p_R"]), 3),
++        }
++
++    # -------------------------------------------------------- persistence
++    def to_state(self) -> dict:
++        p = self.preprocessor_
++        return {
++            "format_version": FORMAT_VERSION,
++            "config": CONFIG,
++            "preprocessor": {
++                "params": {k: getattr(p, k) for k in _PREPROCESSOR_PARAMS},
++                "lexicon_": dict(p.lexicon_),
++                "nb_": p.nb_,
++                "vec_": p.vec_,
++            },
++            "word_vec": self.word_vec_,
++            "char_vec": self.char_vec_,
++            "tag_vec": self.tag_vec_,
++            "scaler": self.scaler_,
++            "clf": self.clf_,
++            "metadata": self.metadata,
++        }
++
++    @classmethod
++    def from_state(cls, state: dict) -> "CodeSwitchDetector":
++        if state.get("format_version") != FORMAT_VERSION:
++            raise ValueError(f"unsupported model format {state.get('format_version')!r}")
++        pp = state["preprocessor"]
++        det = cls(preprocessor_params=pp["params"])
++        p = CodeSwitchAwarePreprocessor(**pp["params"])
++        p.lexicon_, p.nb_, p.vec_ = dict(pp["lexicon_"]), pp["nb_"], pp["vec_"]
++        det.preprocessor_ = p
++        det.word_vec_, det.char_vec_, det.tag_vec_ = state["word_vec"], state["char_vec"], state["tag_vec"]
++        det.scaler_, det.clf_ = state["scaler"], state["clf"]
++        det.metadata = dict(state.get("metadata", {}))
++        return det
++
++    def save(self, path) -> Path:
++        path = Path(path)
++        path.parent.mkdir(parents=True, exist_ok=True)
++        self.metadata.setdefault("saved_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
++        self.metadata.update({"python": platform.python_version(), "scikit_learn": sklearn.__version__,
++                              "numpy": np.__version__})
++        joblib.dump(self.to_state(), path, compress=3)
++        return path
++
++    @classmethod
++    def load(cls, path) -> "CodeSwitchDetector":
++        return cls.from_state(joblib.load(path))
++
++
++def file_sha256(path) -> str:
++    h = hashlib.sha256()
++    with open(path, "rb") as fh:
++        for chunk in iter(lambda: fh.read(1 << 20), b""):
++            h.update(chunk)
++    return h.hexdigest()
++
++
++def pseudonymous_id(comment_id: str) -> str:
++    """Stable 12-character public identifier; the YouTube comment ID is not published."""
++    return hashlib.sha256(str(comment_id).encode("utf-8")).hexdigest()[:12]
+diff --git a/partner/src/sentiment_adapter.py b/partner/src/sentiment_adapter.py
+new file mode 100644
+index 0000000..a4968c3
+--- /dev/null
++++ b/partner/src/sentiment_adapter.py
+@@ -0,0 +1,80 @@
++"""Code-switch detection for the shared sentiment project.
++
++The sentiment repository (kaldybekoff/kk-ru-code-switching-classification-) currently calls
++
++    from partner.src.heuristic_annotate import annotate
++    annotate(text)["code_switch"], annotate(text)["annotation_confidence"]
++
++This module offers the same call with the trained detector:
++
++    from partner.src.sentiment_adapter import annotate      # drop-in replacement
++    from partner.src.sentiment_adapter import detect        # richer output
++
++`annotate` returns the keys the sentiment code already reads ("code_switch",
++"annotation_confidence") plus "code_switch_probability" and "code_switch_method".
++If no trained model file is found it falls back to the heuristic pre-annotator and
++says so in "code_switch_method", so the two sources are never confused.
++
++Model search order: the `model_path` argument, the CS_DETECTOR_MODEL environment
++variable, then models/cs_detector.joblib next to this src/ folder.
++"""
++
++from __future__ import annotations
++
++import os
++from functools import lru_cache
++from pathlib import Path
++
++try:
++    from .cs_detector import CodeSwitchDetector
++    from .heuristic_annotate import annotate as heuristic_annotate
++except ImportError:
++    from cs_detector import CodeSwitchDetector
++    from heuristic_annotate import annotate as heuristic_annotate
++
++DEFAULT_MODEL = Path(__file__).resolve().parents[1] / "models" / "cs_detector.joblib"
++METHOD_MODEL = "trained detector (csaware_full + TF-IDF word+char + logistic regression)"
++METHOD_HEURISTIC = "heuristic pre-annotation (no trained model file found; not validated labels)"
++
++
++def resolve_model_path(model_path=None) -> Path | None:
++    for cand in (model_path, os.environ.get("CS_DETECTOR_MODEL"), DEFAULT_MODEL):
++        if cand and Path(cand).exists():
++            return Path(cand)
++    return None
++
++
++@lru_cache(maxsize=4)
++def _load(path: str) -> CodeSwitchDetector:
++    return CodeSwitchDetector.load(path)
++
++
++def confidence_band(p_yes: float) -> str:
++    """Map the YES probability to the HIGH / MEDIUM / LOW scale used by the annotation schema."""
++    margin = abs(p_yes - 0.5)
++    return "HIGH" if margin >= 0.35 else "MEDIUM" if margin >= 0.15 else "LOW"
++
++
++def detect(text: str, model_path=None, threshold: float = 0.5, allow_heuristic: bool = True) -> dict:
++    path = resolve_model_path(model_path)
++    if path is None:
++        if not allow_heuristic:
++            raise FileNotFoundError("No trained model: run src/final_pipeline.py or set CS_DETECTOR_MODEL")
++        h = heuristic_annotate(text)
++        return {"code_switch": h["code_switch"], "annotation_confidence": h["annotation_confidence"],
++                "code_switch_probability": None, "code_switch_method": METHOD_HEURISTIC, "model_file": None}
++    det = _load(str(path))
++    if not isinstance(text, str) or not text.strip():
++        return {"code_switch": "UNCLEAR", "annotation_confidence": "LOW", "code_switch_probability": None,
++                "code_switch_method": METHOD_MODEL, "model_file": path.name}
++    p = float(det.predict_proba_yes([text])[0])
++    return {"code_switch": "YES" if p >= threshold else "NO",
++            "annotation_confidence": confidence_band(p),
++            "code_switch_probability": round(p, 4),
++            "code_switch_method": METHOD_MODEL,
++            "model_file": path.name}
++
++
++def annotate(text: str) -> dict:
++    """Drop-in replacement for heuristic_annotate.annotate in the sentiment project."""
++    return detect(text)
+diff --git a/src/eval/combined_analysis.py b/src/eval/combined_analysis.py
+index c24fc05..efdd9d3 100644
+--- a/src/eval/combined_analysis.py
++++ b/src/eval/combined_analysis.py
+@@ -5,7 +5,7 @@ import json
+ from collections import defaultdict
+ from pathlib import Path
+ 
+-from partner.src.heuristic_annotate import annotate
++from partner.src.sentiment_adapter import annotate
+ from sklearn.metrics import accuracy_score, f1_score
+ 
+ 
+@@ -30,8 +30,11 @@ def main():
+     if holdout.keys() != predictions.keys():
+         raise ValueError('Holdout and predictions have different comment IDs')
+     groups = defaultdict(list)
++    methods = set()
+     for cid, row in holdout.items():
+-        screen = annotate(row['text'])['code_switch']
++        detection = annotate(row['text'])
++        methods.add(detection['code_switch_method'])
++        screen = detection['code_switch']
+         groups[screen].append((row['sentiment'], predictions[cid]))
+     results = []
+     for screen, pairs in sorted(groups.items()):
+@@ -45,7 +48,7 @@ def main():
+     summary = {
+         'scope': '245-comment video-disjoint sentiment holdout',
+         'sentiment_model': 'word TF-IDF + logistic regression',
+-        'code_switch_method': 'Dilnaz heuristic pre-annotation; not validated gold labels',
++        'code_switch_method': '; '.join(sorted(methods)),
+         'groups': results,
+     }
+     OUT.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+diff --git a/src/models/combined.py b/src/models/combined.py
+index 5bf7500..4f40369 100644
+--- a/src/models/combined.py
++++ b/src/models/combined.py
+@@ -1,10 +1,10 @@
+-"""Predict sentiment and produce Dilnaz's code-switch screening label."""
++"""Predict sentiment and Dilnaz's code-switch label (trained detector, or the labelled heuristic fallback)."""
+ 
+ import argparse
+ import json
+ from pathlib import Path
+ 
+-from partner.src.heuristic_annotate import annotate
++from partner.src.sentiment_adapter import annotate
+ from src.eval.folds import load_labeled
+ from src.features.representations import TfidfWord
+ from src.models.run_cv import CLASSIFIERS
+@@ -31,7 +31,8 @@ def predict(comment):
+         'sentiment': sentiment,
+         'code_switch': detection['code_switch'],
+         'code_switch_confidence': detection['annotation_confidence'],
+-        'code_switch_method': 'Dilnaz heuristic screening',
++        'code_switch_probability': detection['code_switch_probability'],
++        'code_switch_method': detection['code_switch_method'],
+     }
+ 
+ 

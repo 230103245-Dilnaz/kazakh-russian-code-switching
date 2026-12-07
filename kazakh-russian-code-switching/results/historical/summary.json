@@ -1,0 +1,11 @@
+{
+  "source": [
+    "results/results_overall.csv",
+    "results/results_by_group.csv"
+  ],
+  "configurations": 48,
+  "confusion_matrices_recovered_exactly": true,
+  "n_comments": 6118,
+  "n_yes": 884,
+  "n_no": 5234
+}

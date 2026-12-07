@@ -1,0 +1,10 @@
+source,claim,stored_value,verdict
+README / report,"stratified macro-F1 raw 0.689, standard 0.696, csaware_text 0.700, csaware_full 0.733","0.689, 0.696, 0.7, 0.733",consistent
+README / report,grouped CV: csaware_full 0.711 vs standard 0.694,0.711 vs 0.694,consistent
+Weeks 7-8 report,'Same ordering under grouped CV',"grouped: raw 0.677, standard 0.694, csaware_text 0.690, csaware_full 0.711","INCONSISTENT: under grouped CV csaware_text is below standard, so only the end points keep their order"
+Weeks 7-8 report,gain 'largest on MEDIUM/HIGH density groups',"recall gain stratified CS-LOW +0.121, CS-MEDIUM +0.115, CS-HIGH +0.166; grouped CS-LOW +0.141, CS-MEDIUM +0.097, CS-HIGH +0.124",PARTLY INCONSISTENT (stratified: larger than LOW in ['CS-HIGH']; smallest gain in CS-MEDIUM; grouped: larger than LOW in neither; smallest gain in CS-MEDIUM)
+Weeks 7-8 report,'about 1.5 points of specificity on MONO',stratified 0.913 -> 0.898; grouped 0.900 -> 0.871,consistent for stratified CV; the grouped-CV cost (about 2.9 points) was not reported
+Notebook 03 conclusions,"ordering of methods is the same across schemes, representations and models",csaware_text > standard in 6 of 12 configurations; csaware_full > standard in 12 of 12,INCONSISTENT for csaware_text vs standard; consistent for csaware_full vs standard
+results_by_group.csv,per-group macro_f1 / precision_YES columns,MONO precision_YES = 0 and CS-group precision_YES = 1 by construction,DEGENERATE: single-class groups; only accuracy (recall or specificity) is meaningful
+README headline,reference configuration LR word+char,best by fold-mean macro-F1: stratified csaware_full word+char SVM 0.7338; grouped csaware_full word+char SVM 0.7139,"consistent; SVM is higher by <0.004, well within one fold standard deviation"
+Partner repository,0.711 called the score of 'Dilnaz's trained detector',0.711 is a cross-validation estimate; no trained model file existed in either repository,"WORDING: a CV estimate of a configuration, not of a saved detector"
