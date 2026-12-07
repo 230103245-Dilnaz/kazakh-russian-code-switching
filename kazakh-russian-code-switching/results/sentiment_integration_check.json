@@ -1,0 +1,21 @@
+{
+  "note": "Exploratory compatibility check, run in a local copy of the sentiment repository with integration/sentiment_repo.patch applied. Groups the partner's 245-comment sentiment holdout by this project's trained detector. The detector has not been validated on that holdout, so the groups are predicted, not reference, code-switch labels.",
+  "partner_repository": "kaldybekoff/kk-ru-code-switching-classification- (commit ee5fd41)",
+  "scope": "245-comment video-disjoint sentiment holdout",
+  "sentiment_model": "word TF-IDF + logistic regression",
+  "code_switch_method": "trained detector (csaware_full + TF-IDF word+char + logistic regression)",
+  "groups": [
+    {
+      "code_switch_screen": "NO",
+      "n": 141,
+      "sentiment_accuracy": 0.652,
+      "sentiment_macro_f1": 0.639
+    },
+    {
+      "code_switch_screen": "YES",
+      "n": 104,
+      "sentiment_accuracy": 0.548,
+      "sentiment_macro_f1": 0.538
+    }
+  ]
+}

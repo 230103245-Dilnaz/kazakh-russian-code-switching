@@ -6,7 +6,7 @@
 python src/final_pipeline.py --data data/private/df_with_density.csv
 ```
 
-**Current status: no model file.** The annotated training data was not available in this repository, and no model was trained on substitute or synthetic data.
+**Current status:** the model was trained on 7 December 2026 on all 6,118 comments (1.1 MB; data SHA-256 `7e77da34…`). `model_card.json` is committed. `cs_detector.joblib` is ignored by Git until you decide to publish it (see below). Cross-validated estimates (grouped CV): macro-F1 0.712, precision YES 0.451, recall YES 0.624, specificity 0.872.
 
 ## What the file contains
 

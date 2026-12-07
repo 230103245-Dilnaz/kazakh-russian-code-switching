@@ -1,0 +1,283 @@
+{
+  "data_checks": {
+    "file": "df_with_density.csv",
+    "sha256": "7e77da347c4fa5de04da89251921b3858fe9ed7f59d2ed2b8fc9251944c0e5f6",
+    "rows_in_file": 6982,
+    "label_counts_in_file": {
+      "NO": 5234,
+      "YES": 884,
+      "UNCLEAR": 864
+    },
+    "modelling_counts": {
+      "n": 6118,
+      "YES": 884,
+      "NO": 5234,
+      "CS-LOW": 306,
+      "CS-MEDIUM": 288,
+      "CS-HIGH": 290
+    },
+    "expected_counts": {
+      "n": 6118,
+      "YES": 884,
+      "NO": 5234,
+      "CS-LOW": 306,
+      "CS-MEDIUM": 288,
+      "CS-HIGH": 290
+    },
+    "matches_documented_corpus": true,
+    "videos": 37,
+    "density_source": "code_switch_density / 100",
+    "annotation_inconsistencies": {
+      "YES_with_zero_switches": 19,
+      "NO_with_MEDIUM_or_HIGH_density": 8
+    }
+  },
+  "folds": {
+    "regenerated_with": "evaluation.make_folds (seed 42, 5 folds)",
+    "saved_file": null,
+    "note": "folds.csv not supplied; regenerated folds are used"
+  },
+  "leakage_audit": {
+    "grouped_shared_videos": 0,
+    "shared_comment_ids": 0,
+    "test_texts_also_in_train": {
+      "grouped": 180,
+      "stratified": 261
+    }
+  },
+  "primary_protocol": "grouped",
+  "metrics": {
+    "grouped|raw": {
+      "TP": 400,
+      "FN": 484,
+      "FP": 499,
+      "TN": 4735,
+      "accuracy": 0.8393265773128473,
+      "precision_YES": 0.44493882091212456,
+      "recall_YES": 0.45248868778280543,
+      "specificity_NO": 0.9046618265189148,
+      "macro_f1_pooled": 0.6773210040574215,
+      "macro_f1_fold_mean": 0.6771466880905239,
+      "macro_f1_fold_std": 0.01867517137075187,
+      "fold_macro_f1": [
+        0.6944,
+        0.6812,
+        0.687,
+        0.6821,
+        0.641
+      ]
+    },
+    "grouped|standard": {
+      "TP": 444,
+      "FN": 440,
+      "FP": 521,
+      "TN": 4713,
+      "accuracy": 0.8429225237005558,
+      "precision_YES": 0.46010362694300516,
+      "recall_YES": 0.502262443438914,
+      "specificity_NO": 0.9004585403133358,
+      "macro_f1_pooled": 0.6938700521302084,
+      "macro_f1_fold_mean": 0.6938088025047837,
+      "macro_f1_fold_std": 0.025841640886592958,
+      "fold_macro_f1": [
+        0.7213,
+        0.6919,
+        0.7047,
+        0.7055,
+        0.6456
+      ]
+    },
+    "grouped|csaware_text": {
+      "TP": 445,
+      "FN": 439,
+      "FP": 546,
+      "TN": 4688,
+      "accuracy": 0.8389996730957829,
+      "precision_YES": 0.44904137235116043,
+      "recall_YES": 0.503393665158371,
+      "specificity_NO": 0.8956820787160871,
+      "macro_f1_pooled": 0.689799311520767,
+      "macro_f1_fold_mean": 0.6897357789992693,
+      "macro_f1_fold_std": 0.027763423686740188,
+      "fold_macro_f1": [
+        0.7249,
+        0.6804,
+        0.6937,
+        0.707,
+        0.6427
+      ]
+    },
+    "grouped|csaware_full": {
+      "TP": 552,
+      "FN": 332,
+      "FP": 672,
+      "TN": 4562,
+      "accuracy": 0.8358940830336712,
+      "precision_YES": 0.45098039215686275,
+      "recall_YES": 0.6244343891402715,
+      "specificity_NO": 0.8716087122659534,
+      "macro_f1_pooled": 0.7122940217212095,
+      "macro_f1_fold_mean": 0.7120905989442605,
+      "macro_f1_fold_std": 0.019249810298790016,
+      "fold_macro_f1": [
+        0.7271,
+        0.7196,
+        0.6997,
+        0.7331,
+        0.6809
+      ]
+    },
+    "stratified|raw": {
+      "TP": 401,
+      "FN": 483,
+      "FP": 437,
+      "TN": 4797,
+      "accuracy": 0.849624060150376,
+      "precision_YES": 0.4785202863961814,
+      "recall_YES": 0.45361990950226244,
+      "specificity_NO": 0.9165074512800917,
+      "macro_f1_pooled": 0.6891175683679986,
+      "macro_f1_fold_mean": 0.6888114499444974,
+      "macro_f1_fold_std": 0.01654008498924462,
+      "fold_macro_f1": [
+        0.7028,
+        0.669,
+        0.6717,
+        0.7108,
+        0.6897
+      ]
+    },
+    "stratified|standard": {
+      "TP": 422,
+      "FN": 462,
+      "FP": 454,
+      "TN": 4780,
+      "accuracy": 0.8502778685845047,
+      "precision_YES": 0.4817351598173516,
+      "recall_YES": 0.47737556561085975,
+      "specificity_NO": 0.9132594573939625,
+      "macro_f1_pooled": 0.6960537505640598,
+      "macro_f1_fold_mean": 0.6958822074285781,
+      "macro_f1_fold_std": 0.011285330837404125,
+      "fold_macro_f1": [
+        0.696,
+        0.6901,
+        0.6779,
+        0.708,
+        0.7074
+      ]
+    },
+    "stratified|csaware_text": {
+      "TP": 433,
+      "FN": 451,
+      "FP": 459,
+      "TN": 4775,
+      "accuracy": 0.851258581235698,
+      "precision_YES": 0.4854260089686099,
+      "recall_YES": 0.48981900452488686,
+      "specificity_NO": 0.9123041650745128,
+      "macro_f1_pooled": 0.7003072623292509,
+      "macro_f1_fold_mean": 0.7000837986944077,
+      "macro_f1_fold_std": 0.01708093940638604,
+      "fold_macro_f1": [
+        0.7038,
+        0.6778,
+        0.6874,
+        0.7279,
+        0.7036
+      ]
+    },
+    "stratified|csaware_full": {
+      "TP": 540,
+      "FN": 344,
+      "FP": 540,
+      "TN": 4694,
+      "accuracy": 0.8555083360575352,
+      "precision_YES": 0.5,
+      "recall_YES": 0.6108597285067874,
+      "specificity_NO": 0.8968284294994269,
+      "macro_f1_pooled": 0.7319194884874787,
+      "macro_f1_fold_mean": 0.7315449468049886,
+      "macro_f1_fold_std": 0.012343245454300522,
+      "fold_macro_f1": [
+        0.7247,
+        0.714,
+        0.7281,
+        0.747,
+        0.7439
+      ]
+    }
+  },
+  "reproduction": {
+    "rows": 32,
+    "within_0.0005": 25,
+    "max_abs_diff": 0.0023255813953488857
+  },
+  "hypotheses": {
+    "H1": {
+      "statement": "Code-switch-aware preprocessing with language-tag features (csaware_full) gives higher macro-F1 than standard preprocessing.",
+      "verdict": "supported",
+      "grouped_estimate": 0.0184,
+      "grouped_ci": [
+        0.0034,
+        0.0336
+      ],
+      "grouped_p_holm": 0.0336,
+      "stratified_estimate": 0.0359,
+      "stratified_ci": [
+        0.0206,
+        0.0516
+      ]
+    },
+    "H2": {
+      "statement": "Code-switch-aware text normalisation alone (csaware_text) gives higher macro-F1 than standard preprocessing.",
+      "verdict": "not supported",
+      "grouped_estimate": -0.0041,
+      "grouped_ci": [
+        -0.0139,
+        0.0057
+      ],
+      "grouped_p_holm": 0.4177,
+      "stratified_estimate": 0.0043,
+      "stratified_ci": [
+        -0.0054,
+        0.0139
+      ]
+    },
+    "H3": {
+      "statement": "The recall gain of csaware_full over standard is larger for MEDIUM and HIGH density comments than for LOW density comments.",
+      "verdict": "not supported",
+      "grouped": {
+        "gain(CS-MEDIUM) - gain(CS-LOW)": [
+          -0.0431,
+          -0.1244,
+          0.0366
+        ],
+        "gain(CS-HIGH) - gain(CS-LOW)": [
+          -0.0231,
+          -0.095,
+          0.0533
+        ]
+      }
+    },
+    "C1": {
+      "statement": "Cost check: csaware_full lowers specificity on monolingual (MONO) comments.",
+      "verdict": "cost confirmed",
+      "grouped": [
+        -0.0288,
+        -0.0378,
+        -0.0199
+      ]
+    }
+  },
+  "error_catalog": {
+    "rows": 1004,
+    "false_positives": 672,
+    "false_negatives": 332,
+    "manually_verified_categories": 0
+  },
+  "model": {
+    "file": "cs_detector.joblib",
+    "sha256": "d53d37cb587d98bedb56c837eb90330692904b90ed4b3ac7a773f36a94961cca"
+  }
+}

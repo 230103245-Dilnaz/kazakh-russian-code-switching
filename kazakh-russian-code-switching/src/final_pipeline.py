@@ -101,7 +101,11 @@ def load_and_validate(path: Path) -> tuple[pd.DataFrame, dict]:
     df["y_bin"] = (df["y"] == "YES").astype(int)
     for cand in ("code_switch_density", "final_code_switch_density", "density"):
         if cand in df.columns and pd.api.types.is_numeric_dtype(df[cand]):
-            df["cs_density"] = df[cand]
+            vals = df[cand].astype(float)
+            if vals.max() > 1:          # stored as percent of words (0-100)
+                vals = vals / 100
+                cand += " / 100"
+            df["cs_density"] = vals.fillna(0.0)   # missing only for comments without switches
             density_source = cand
             break
     else:
@@ -383,6 +387,27 @@ def build_error_catalog(df, oof, scheme, manual_path: Path):
     return cat, private, merged
 
 
+def error_breakdown(df, oof, scheme) -> pd.DataFrame:
+    """Error rates of the final configuration by descriptive attributes (aggregate counts only)."""
+    pred = oof[scheme]["pred"]["csaware_full"]
+    y = df["y"].to_numpy()
+    d = pd.DataFrame({
+        "ref": y, "wrong": pred != y,
+        "eval_group": df["eval_group"].to_numpy(),
+        "length_bin": df["length_bin"].astype(str).to_numpy(),
+        "final_language_label": df["final_language_label"].to_numpy(),
+        "annotation_confidence": df.get("annotation_confidence", pd.Series([""] * len(df))).astype(str).to_numpy(),
+        "auto_pattern": [auto_pattern("", ls, wc) for ls, wc in zip(oof[scheme]["lang_seq"], df["word_count"])],
+    })
+    rows = []
+    for dim in ("eval_group", "length_bin", "final_language_label", "annotation_confidence", "auto_pattern"):
+        for (ref, level), g in d.groupby(["ref", dim]):
+            rows.append(dict(scheme=scheme, dimension=dim, level=level, reference_label=ref,
+                             error_type="false_positive" if ref == "NO" else "false_negative",
+                             n_reference=len(g), n_errors=int(g.wrong.sum()), error_rate=g.wrong.mean()))
+    return pd.DataFrame(rows)
+
+
 # =============================================================== figures
 def make_figures(metrics, group_rows, len_rows, boot_rows, fig_dir: Path):
     import matplotlib
@@ -498,7 +523,7 @@ def main(argv=None):
         folds = df[f"fold_{s}"].to_numpy()
         dup = np.zeros(len(df), bool)
         for k in range(ev.N_SPLITS):
-            tr_texts = set(norm[folds != k])
+            tr_texts = set(norm[folds != k]) - {""}      # same definition as leakage_audit
             dup |= (folds == k) & norm.isin(tr_texts).to_numpy()
         for p in PREPS:
             pr = P[(s, p)]
@@ -548,8 +573,15 @@ def main(argv=None):
         cmp_ = old.merge(new, on=k, suffixes=("_historical", "_rerun"))
         cmp_["abs_diff_macro_f1_mean"] = (cmp_.macro_f1_mean_historical - cmp_.macro_f1_mean_rerun).abs()
         cmp_.to_csv(res / "reproduction" / "full_grid_comparison.csv", index=False)
-        for fname in ("results_overall.csv", "results_by_group.csv"):
+        for fname in ("results_overall.csv", "results_by_group.csv", "lid_validation_by_group.csv"):
             pd.read_csv(grid_dir / fname).to_csv(res / "reproduction" / f"rerun_{fname}", index=False)
+        import re
+        txt = (grid_dir / "lid_validation.txt").read_text()
+        vals = [float(v) for v in re.findall(r"=\s*(-?[\d.]+)", txt)[:2]]
+        (res / "reproduction" / "tagger_validation.json").write_text(json.dumps({
+            "spearman_predicted_KR_switches_vs_annotated_switches": vals[0],
+            "spearman_predicted_switch_rate_vs_annotated_density": vals[1],
+            "note": "out-of-fold tagger output (stratified folds), from evaluation.run"}, indent=2) + "\n")
 
     print("6. Statistics")
     hyp_rows, pvals = [], {}
@@ -593,6 +625,7 @@ def main(argv=None):
     print("7. Error catalog")
     catalog, private_catalog, merged = build_error_catalog(df, oof, PRIMARY, priv / "error_categories_manual.csv")
     catalog.to_csv(res / "error_catalog.csv", index=False)
+    pd.concat([error_breakdown(df, oof, s) for s in SCHEMES]).to_csv(res / "error_breakdown.csv", index=False)
     private_catalog.to_csv(priv / "error_catalog_with_text.csv", index=False, encoding="utf-8-sig")
     manual = priv / "error_categories_manual.csv"
     if not manual.exists():

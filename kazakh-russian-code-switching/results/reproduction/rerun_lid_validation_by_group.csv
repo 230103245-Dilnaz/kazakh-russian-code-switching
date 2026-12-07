@@ -1,0 +1,5 @@
+eval_group,cs_n_switch,cs_n_switch_KR,cs_switch_rate,final_num_switches
+CS-HIGH,1.248,1.231,0.233,1.769
+CS-LOW,4.095,3.951,0.107,3.386
+CS-MEDIUM,1.774,1.75,0.148,2.122
+MONO,0.613,0.58,0.061,0.007

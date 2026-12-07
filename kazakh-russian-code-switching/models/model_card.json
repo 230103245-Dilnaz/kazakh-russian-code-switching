@@ -1,0 +1,46 @@
+{
+  "task": "binary Kazakh-Russian code-switch detection (YES/NO) for YouTube comments",
+  "config": {
+    "preprocessing": "csaware_full",
+    "representation": "word+char",
+    "model": "LR"
+  },
+  "training_data_sha256": "7e77da347c4fa5de04da89251921b3858fe9ed7f59d2ed2b8fc9251944c0e5f6",
+  "n_train": 6118,
+  "n_yes": 884,
+  "n_no": 5234,
+  "n_videos": 37,
+  "cv_estimates": {
+    "grouped": {
+      "macro_f1_fold_mean": 0.7120905989442605,
+      "macro_f1_fold_std": 0.019249810298790016,
+      "macro_f1_pooled": 0.7122940217212095,
+      "accuracy": 0.8358940830336712,
+      "precision_YES": 0.45098039215686275,
+      "recall_YES": 0.6244343891402715,
+      "specificity_NO": 0.8716087122659534
+    },
+    "stratified": {
+      "macro_f1_fold_mean": 0.7315449468049886,
+      "macro_f1_fold_std": 0.012343245454300522,
+      "macro_f1_pooled": 0.7319194884874787,
+      "accuracy": 0.8555083360575352,
+      "precision_YES": 0.5,
+      "recall_YES": 0.6108597285067874,
+      "specificity_NO": 0.8968284294994269
+    }
+  },
+  "primary_protocol": "grouped",
+  "label_source": "final_code_switch column of the project annotation file; the project README states that the heuristic pre-annotation is not a fully human-verified gold standard",
+  "saved_at": "2026-12-07T10:30:34+00:00",
+  "python": "3.13.18",
+  "scikit_learn": "1.9.1",
+  "numpy": "2.5.3",
+  "file": "cs_detector.joblib",
+  "file_sha256": "d53d37cb587d98bedb56c837eb90330692904b90ed4b3ac7a773f36a94961cca",
+  "threshold": 0.5,
+  "labels": [
+    "NO",
+    "YES"
+  ]
+}

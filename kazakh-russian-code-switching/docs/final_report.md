@@ -2,172 +2,189 @@
 
 Weeks 13–15 · December 2026
 
-## Status of this report
+## Summary
 
-This report is built only on evidence that exists in the repositories:
+Code-switch detection was rerun on the original annotated file (6,982 comments; SHA-256 `7e77da34…`) under a leak-checked protocol.
 
-- **Re-analysed stored results.** `results/results_overall.csv` and `results/results_by_group.csv` hold the Weeks 7–8 cross-validation results for 48 configurations. For every configuration, the pooled out-of-fold confusion matrix can be recovered exactly from those files (section 4). All numbers below come from these files or from tables derived from them by `src/historical_analysis.py`.
-- **Not rerun.** The annotated comment file (`df_with_density.csv`, 6,982 comments) and the fold file (`folds.csv`) are kept outside Git and were not available for this final sprint. Neither repository nor its history contains them. As a result, the comment-level outputs (new out-of-fold predictions, row-level error catalog, significance tests, trained model file) could not be produced here. The pipeline that produces them is finished and tested: `python src/final_pipeline.py --data data/private/df_with_density.csv`. Section 9 lists exactly what it adds.
-
-No comment text, comment ID, author identifier or annotation is invented or reproduced in this report.
+- **Main result.** Adding word-level language-tag features (csaware_full) is the only preprocessing change that improves detection. Under video-grouped cross-validation, macro-F1 rises from 0.694 to 0.712 (Δ +0.018, 95% CI [+0.003, +0.034], Holm-corrected p = 0.034). Under stratified CV it rises from 0.696 to 0.732 (Δ +0.036).
+- **Text normalisation alone** does not help (Δ −0.004 under grouped CV).
+- **No density effect.** The recall gain does not grow with code-switching density.
+- **Cost.** The gain comes with lower specificity on monolingual comments (−0.029).
+- **Final detector.** It finds 62% of code-switched comments in unseen videos at 45% precision. It is saved with a model card, a command-line tool and an adapter for the shared sentiment project.
 
 ## 1. Research question
 
-Can a linear classifier detect whether an informal Kazakh–Russian YouTube comment contains code-switching, and does preprocessing that respects Kazakh orthography and adds word-level language tags help? The project focuses especially on short, heavily mixed comments.
-
-The hypotheses are stated and evaluated in [hypothesis_evaluation.md](hypothesis_evaluation.md):
-
-- **H1:** csaware_full beats standard preprocessing.
-- **H2:** normalisation alone (csaware_text) beats standard preprocessing.
-- **H3:** the gain grows with code-switching density.
-- **C1:** a cost check on specificity for monolingual comments.
+Can a linear classifier detect whether an informal Kazakh–Russian YouTube comment contains code-switching, and does preprocessing that respects Kazakh orthography and adds word-level language tags help, especially for heavily mixed comments? The hypotheses are H1–H3, plus a cost check C1; see [hypothesis_evaluation.md](hypothesis_evaluation.md).
 
 ## 2. Data
 
 Full details are in the [dataset card](dataset_card.md).
 
-- 37 YouTube videos from 17 channels (public metadata in `data/sampling/`). The comments were collected through the YouTube Data API, and author identities were replaced by salted hashes.
-- 7,483 collected comments; 6,982 after cleaning and annotation. 864 comments labelled UNCLEAR were removed, leaving **6,118 comments** for binary classification: **884 YES** (code-switched, 14.4%) and **5,234 NO**.
-- The YES comments fall into three density groups based on annotated switches per word: CS-LOW (306), CS-MEDIUM (288) and CS-HIGH (290). NO comments form the MONO group.
-- Labels: `final_code_switch` from the project annotation, which started from the heuristic pre-annotator in `src/heuristic_annotate.py`. The project states that these labels are **not a fully human-verified gold standard**. No inter-annotator agreement was measured, so none is reported.
+- 37 videos from 17 channels; 7,483 collected comments; 6,982 in the annotated file.
+- 864 comments labelled UNCLEAR are removed, leaving **6,118 comments: 884 YES (14.4%) and 5,234 NO**. The rerun confirmed every count.
+- Density groups of YES comments are based on the annotated `code_switch_density` (percent of words): CS-LOW 306, CS-MEDIUM 288, CS-HIGH 290. NO comments form MONO.
+- Labels (`final_code_switch`) started from heuristic pre-annotation and are not a fully human-verified gold standard. **No inter-annotator agreement exists.**
+- Known label inconsistencies are kept as labelled: 19 YES comments with zero annotated switches, and 8 NO comments with MEDIUM or HIGH density.
 
 ## 3. Method
 
-**Preprocessing variants** (`src/preprocessing.py`):
-
-| Variant | What it does |
+| Variant | Description |
 |---|---|
 | raw | cleaned text as is |
 | standard | lowercase; remove placeholders and punctuation |
-| csaware_text | NFKC; keep `<URL>`/`<MENTION>`; squash repeated letters; repair Latin homoglyphs in Cyrillic words; fold Kazakh letters (қ→к, ә→а, …) |
-| csaware_full | csaware_text + word-level language tags (K/R/L/U/N), tag 1–3-grams and nine numeric switch features |
+| csaware_text | NFKC; `<URL>`/`<MENTION>` tokens; squash repeated letters; repair Latin homoglyphs; fold Kazakh letters (қ→к, ә→а, …) |
+| csaware_full | csaware_text + word-level language tags K/R/L/U/N, tag 1–3-grams, nine numeric switch features |
 
-The language tagger has three parts: a hard rule (a Kazakh-only letter means Kazakh), a log-odds lexicon learned from training comments labelled KAZ or RUS, and a character-n-gram Naive Bayes model for unseen words.
+The language tagger combines three parts:
 
-**Models:** TF-IDF word (1–2), char_wb (2–5) or both; logistic regression (C=10) or linear SVM (C=0.5); balanced class weights; no hyperparameter tuning.
+- a hard rule: a Kazakh-only letter marks a token as Kazakh;
+- a log-odds lexicon learned from training comments labelled KAZ or RUS;
+- a character n-gram Naive Bayes model for unseen words.
 
-**Evaluation:** five folds, seed 42, in two schemes. *Stratified* folds balance class × density group. *Grouped* folds keep every video in a single fold. Metrics are macro-F1 (mean and standard deviation over folds), plus accuracy within each group on pooled out-of-fold predictions. That group accuracy is specificity for MONO and recall for the CS groups.
+Representations are TF-IDF word (1–2), char_wb (2–5) or both. Classifiers are logistic regression (C=10) or linear SVM (C=0.5), with balanced class weights and no tuning.
 
-**Leakage control.** The tagger lexicon, Naive Bayes model, vectorisers and scaler are fitted inside each training fold. The tagger is trained on the training fold's own KAZ/RUS language labels, never on test comments. Grouped CV additionally prevents comments from one video from appearing in both training and test.
+**Protocol.** Five folds, seed 42. *Grouped* folds (StratifiedGroupKFold by video) are the **primary protocol**. *Stratified* folds (class × density) are the historical protocol. The metric is macro-F1, reported as the mean ± std over folds and as the pooled out-of-fold score. Within each group, accuracy is specificity for MONO and recall for the CS groups.
 
-Two remaining risks are now checked by the final pipeline (`results/leakage_audit.csv`):
+**Statistics.**
 
-- exact duplicate texts shared between training and test folds, with a sensitivity score excluding them;
-- the tagger's training comments being tagged with a lexicon learned from those same comments. This is an optimistic-feature issue noted in notebook 02, not label leakage.
+- Paired bootstrap over comments (2,000 resamples) for confidence intervals.
+- Paired permutation test (10,000 swaps) for macro-F1 differences, with Holm correction over H1 and H2 under the primary protocol.
+- Exact McNemar test for accuracy.
+- Wilson intervals for group rates.
 
-**Primary protocol (decided for the final sprint): grouped CV.** It is the stricter estimate for new videos. Stratified CV is kept as the historical protocol. The Weeks 7–8 README headline used stratified CV.
+The decision rules were fixed before the comment-level run.
 
-## 4. Results
+**Leakage control** (`results/leakage_audit.csv`):
 
-### 4.1 Overall (LR, word+char; fold mean ± std)
+- The tagger, Naive Bayes model, vectorisers and scaler are fitted inside each training fold. The tagger learns only from the training fold's own KAZ/RUS labels.
+- Grouped folds: 0 videos shared between training and test. Both schemes: 0 comment IDs shared.
+- Duplicate texts: 180 test comments (grouped) and 261 (stratified) have an exact normalised duplicate in the training part. Excluding them lowers every score by 0.002–0.004 and does not change any comparison (`results/duplicate_sensitivity.csv`).
 
-| Preprocessing | Stratified macro-F1 | Grouped macro-F1 |
-|---|---:|---:|
-| raw | 0.689 ± 0.017 | 0.677 ± 0.019 |
-| standard | 0.696 ± 0.011 | 0.694 ± 0.026 |
-| csaware_text | 0.700 ± 0.017 | 0.690 ± 0.028 |
-| **csaware_full** | **0.733 ± 0.012** | **0.711 ± 0.019** |
+## 4. Reproduction of the Weeks 7–8 results
 
-Over all 12 representation × model × scheme combinations, csaware_full beats standard in 12 of 12. Its gain is +0.017 to +0.038. csaware_text beats standard in only 6 of 12 (from −0.004 to +0.005). The best single configuration is csaware_full + word+char + SVM (stratified 0.734, grouped 0.714). That is less than 0.004 above LR and well inside one fold standard deviation.
+The full 48-configuration grid was rerun with the unchanged `evaluation.py` (`results/reproduction/full_grid_comparison.csv`):
 
-![Preprocessing comparison](../results/figures/hist_preprocessing_comparison.png)
+- **All 36 raw, standard and csaware_text configurations reproduce exactly.** This confirms that the data and the regenerated seed-42 folds are identical to the Weeks 7–8 ones.
+- **11 of 12 csaware_full configurations differ by at most 0.0019** in fold-mean macro-F1 (for example, stratified LR word+char 0.7326 → 0.7315; grouped 0.7109 → 0.7121). The cause is numerical. Logistic regression and SVM on the csaware_full features are sensitive at the last floating-point digit: perturbing the feature matrix by 2×10⁻¹⁶ (building it with `fit` + `transform` instead of `fit_transform`) flipped 5 of 1,223 test predictions in one fold. Library versions differ from the original run (Python 3.13, scikit-learn 1.9.1).
+- **The final detector reproduces `evaluation.py` bit for bit** (0 differing predictions in all 10 folds).
+- **Tagger validation:** Spearman correlation between predicted and annotated switches 0.355 (report: 0.36); between predicted switch rate and annotated density 0.324.
 
-### 4.2 Confusion matrices (recovered exactly from the stored metrics)
+**Reading rule:** stored Weeks 7–8 numbers stay in `results/results_overall.csv`. The final numbers below come from the rerun (`results/final_metrics.json`). They agree to within 0.002.
 
-With the class sizes known, `TP = recall × 884` and `FP = TP / precision − TP`. Each matrix was checked against an independent derivation from the per-group table (MONO specificity, and recall per CS group × group size). All 48 configurations give whole-number counts and agree exactly (`results/historical/derived_confusion_matrices.csv`).
+## 5. Results
 
-| LR word+char | TP | FN | FP | TN | Precision YES | Recall YES | Specificity |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| standard, stratified | 422 | 462 | 454 | 4,780 | 0.482 | 0.477 | 0.913 |
-| csaware_full, stratified | 540 | 344 | 535 | 4,699 | 0.502 | 0.611 | 0.898 |
-| standard, grouped | 444 | 440 | 521 | 4,713 | 0.460 | 0.502 | 0.900 |
-| **csaware_full, grouped** | **551** | **333** | **676** | **4,558** | **0.449** | **0.623** | **0.871** |
+### 5.1 Preprocessing comparison (LR, word+char)
 
-Under the primary protocol, the final configuration finds 551 of 884 code-switched comments. However, more than half of its YES predictions (676 of 1,227) are false positives.
+| Preprocessing | Grouped: fold mean ± std | Grouped: pooled [95% CI] | Stratified: fold mean ± std | Stratified: pooled [95% CI] |
+|---|---:|---:|---:|---:|
+| raw | 0.677 ± 0.019 | 0.677 [0.662, 0.693] | 0.689 ± 0.017 | 0.689 [0.673, 0.705] |
+| standard | 0.694 ± 0.026 | 0.694 [0.679, 0.709] | 0.696 ± 0.011 | 0.696 [0.679, 0.712] |
+| csaware_text | 0.690 ± 0.028 | 0.690 [0.674, 0.705] | 0.700 ± 0.017 | 0.700 [0.684, 0.717] |
+| **csaware_full** | **0.712 ± 0.019** | **0.712 [0.697, 0.727]** | **0.732 ± 0.012** | **0.732 [0.717, 0.747]** |
 
-![Confusion matrices](../results/figures/hist_confusion_matrices.png)
+Across all 12 representation × model × scheme combinations, csaware_full beats standard in 12 and csaware_text beats standard in 6 (`results/historical/preprocessing_deltas.csv`). The best single configuration, csaware_full + SVM, is less than 0.004 above LR. LR is kept because it outputs probabilities.
 
-### 4.3 Density groups
+![Preprocessing comparison](../results/figures/final_preprocessing_comparison.png)
 
-| Group (n) | standard → csaware_full, stratified | standard → csaware_full, grouped |
+### 5.2 Final detector: confusion matrices
+
+| csaware_full, LR word+char | TP | FN | FP | TN | Precision YES | Recall YES | Specificity | Accuracy |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Grouped (primary)** | **552** | **332** | **672** | **4,562** | **0.451** | **0.624** | **0.872** | 0.836 |
+| Stratified | 540 | 344 | 540 | 4,694 | 0.500 | 0.611 | 0.897 | 0.856 |
+| standard, grouped (for comparison) | 444 | 440 | 521 | 4,713 | 0.460 | 0.502 | 0.900 | 0.843 |
+
+On unseen videos the detector finds 552 of 884 code-switched comments, but 672 of its 1,224 YES predictions are false positives. Accuracy is *lower* than with standard preprocessing (0.836 vs 0.843). The improvement is in minority-class recall, which macro-F1 rewards.
+
+![Confusion matrices](../results/figures/final_confusion_matrices.png)
+
+### 5.3 Density groups (grouped CV; 95% bootstrap CI of the change)
+
+| Group (n) | standard | csaware_full | Change |
+|---|---:|---:|---:|
+| MONO (5,234), specificity | 0.900 | 0.872 | −0.029 [−0.038, −0.020] |
+| CS-LOW (306), recall | 0.546 | 0.690 | +0.144 [+0.092, +0.196] |
+| CS-MEDIUM (288), recall | 0.493 | 0.594 | +0.101 [+0.038, +0.160] |
+| CS-HIGH (290), recall | 0.466 | 0.586 | +0.121 [+0.069, +0.172] |
+
+Recall improves significantly in every density group, but the gain does not grow with density.
+
+![Density groups](../results/figures/final_density_group_performance.png)
+
+### 5.4 Comment length (grouped CV)
+
+The false-negative rate is highest for comments of 4–12 words (0.444–0.472) and lowest above 25 words (0.213). The false-positive rate climbs steadily with length, from 0.047 (1–3 words) to 0.324 (>25 words). Long monolingual comments contain more tokens the tagger can mislabel.
+
+![Errors by length](../results/figures/final_error_rate_by_length.png)
+
+## 6. Hypotheses
+
+| | Result (grouped CV, primary) | Verdict |
 |---|---|---|
-| MONO (5,234), specificity | 0.913 → 0.898 (−0.015) | 0.900 → 0.871 (−0.030) |
-| CS-LOW (306), recall | 0.526 → 0.647 (+0.121) | 0.546 → 0.686 (+0.141) |
-| CS-MEDIUM (288), recall | 0.469 → 0.583 (+0.115) | 0.493 → 0.590 (+0.097) |
-| CS-HIGH (290), recall | 0.434 → 0.600 (+0.166) | 0.466 → 0.590 (+0.124) |
+| H1 csaware_full > standard | Δ macro-F1 +0.018 [+0.003, +0.034], p_Holm = 0.034; stratified +0.036 [+0.021, +0.052]; 4/5 and 5/5 folds | **Supported** (macro-F1; not accuracy) |
+| H2 csaware_text > standard | Δ −0.004 [−0.014, +0.006], p_Holm = 0.418; stratified +0.004 [−0.005, +0.014] | **Not supported** |
+| H3 gain larger for MEDIUM/HIGH than LOW | MEDIUM − LOW −0.043 [−0.124, +0.037]; HIGH − LOW −0.023 [−0.095, +0.053] | **Not supported** |
+| C1 cost on MONO specificity | −0.029 [−0.038, −0.020]; stratified −0.016 [−0.025, −0.008] | **Cost confirmed** |
 
-Recall rises in every density group. The gain does not grow steadily with density: MEDIUM gains least in both schemes. The 95% Wilson intervals for each group's recall are roughly ±0.05 wide (`results/historical/group_counts.csv`), so the group differences in gain are within the uncertainty.
+Details are in [hypothesis_evaluation.md](hypothesis_evaluation.md).
 
-![Density groups](../results/figures/hist_density_group_performance.png)
-![Gain by density](../results/figures/hist_gain_by_density.png)
+## 7. Error analysis
 
-## 5. Hypotheses
+The full analysis is in [error_analysis.md](error_analysis.md); `results/error_catalog.csv` holds 1,004 rows. The final detector under grouped CV makes 1,004 errors:
 
-The full evaluation is in [hypothesis_evaluation.md](hypothesis_evaluation.md).
+- **672 false positives**, two-thirds of all errors.
+- **332 false negatives:** 95 in LOW, 117 in MEDIUM and 120 in HIGH.
 
-| | Verdict on available evidence |
-|---|---|
-| H1 csaware_full > standard | **Supported in direction** (12/12 configurations). Under grouped CV the LR word+char gain (+0.017) is smaller than the fold standard deviation (0.026). A formal paired test needs the comment-level rerun. |
-| H2 csaware_text > standard | **Not supported** (6/12; +0.004 stratified, −0.004 grouped) |
-| H3 gain grows with density | **Not supported** as stated. The gain is broad across all densities and smallest for MEDIUM. |
-| C1 cost on MONO | **Observed:** specificity −0.015 (stratified) and −0.030 (grouped), i.e. 81 and 155 extra false positives |
+Main patterns (`results/error_breakdown.csv`):
 
-## 6. Error analysis
+- **Monolingual Russian comments are flagged about 2.6 times as often as monolingual Kazakh ones** (false-positive rate 0.236 vs 0.090).
+- **79% of false positives (529 of 672) are comments where the tagger found both K and R tokens.** These are tagger errors that the classifier trusts.
+- **Missed switches follow tagger misses.** When the tagger finds no Kazakh token in a code-switched comment, 59 of 69 are missed (0.855). When it finds no Russian token, 82 of 140 are missed (0.586).
+- **Errors concentrate where the annotation is less certain.** The false-negative rate is 0.495 for MEDIUM-confidence and 0.458 for LOW-confidence annotations, against 0.210 for HIGH.
 
-The details and the linguistic coding scheme are in [error_analysis.md](error_analysis.md). In summary, for the final configuration under grouped CV:
+No linguistic error category is assigned yet. Categories are filled only from manually verified coding, for which the pipeline has created a private template.
 
-- 333 false negatives: 96 in CS-LOW, 118 in CS-MEDIUM and 119 in CS-HIGH.
-- 676 false positives, all in MONO.
+## 8. Inconsistencies found and resolved
 
-The row-level catalog `results/error_catalog.csv` is generated by the pipeline. In this repository it contains the column schema only, because the comment-level predictions do not exist without the private file. Linguistic error categories are filled only for rows that a person has checked and marked as verified. None are filled now.
+`results/historical/consistency_checks.csv` holds the list for the stored results.
 
-## 7. Inconsistencies found and how they were resolved
+1. **Weeks 7–8 report:** "Same ordering under grouped CV" does not hold. csaware_text (0.690) is below standard (0.694).
+2. **Weeks 7–8 report:** the gain is described as "largest on MEDIUM/HIGH". The rerun's grouped-CV gains are LOW +0.144, MEDIUM +0.101 and HIGH +0.121, and the differences are not significant (H3).
+3. **Weeks 7–8 report:** the MONO specificity cost of 1.5 points is correct for stratified CV only. Under grouped CV it is about 3 points.
+4. **Weeks 7–8 report:** short comments are described as the main difficulty. False negatives peak at 4–12 words, and very short comments (1–3 words) have the lowest false-positive rate.
+5. **Notebook 03 conclusions:** "the ordering of methods is the same … across representations and models" holds for csaware_full vs standard (12/12) but not for csaware_text vs standard (6/12).
+6. **Notebook 03** read `results_*.csv` from the private data folder. This is fixed.
+7. **Notebook 02** used its own settings (C=1, default `min_df`, cross-fitted training tags). Its numbers are a separate protocol and are not mixed with these results.
+8. **`results_by_group.csv`:** the per-group `macro_f1` and `precision_YES` columns are degenerate in single-class groups. Only accuracy is meaningful there.
+9. **Partner repository:** it calls 0.711 the score of "Dilnaz's trained detector". 0.711 was a CV estimate, and no model file existed until this sprint. The grouped-CV estimate for the saved detector is 0.712.
+10. **csaware_full scores** differ from the stored table by up to 0.0023 (precision YES; at most 0.0019 in macro-F1) for numerical reasons (§4). The stored table is kept unchanged as the historical record.
 
-`results/historical/consistency_checks.csv` holds the full list.
+No separate manuscript exists in either repository. The README, the Weeks 7–8 report, the notebooks and the partner's report were compared instead.
 
-1. **Weeks 7–8 report:** "Same ordering under grouped CV" does not hold. Under grouped CV, csaware_text (0.690) is below standard (0.694). Only the end points keep their order.
-2. **Weeks 7–8 report:** the gain is said to be "largest on MEDIUM/HIGH density groups". The stored numbers show the smallest gain for MEDIUM in both schemes. HIGH is largest only under stratified CV, and under grouped CV LOW is largest.
-3. **Notebook 03 conclusions:** "the ordering of methods is the same … across representations and models" holds for csaware_full vs standard (12/12), not for csaware_text vs standard (6/12).
-4. **Weeks 7–8 report:** the 1.5-point MONO specificity cost is correct for stratified CV. The grouped-CV cost (about 3 points) was not reported.
-5. **Notebook 03** read `results_*.csv` from the private data folder rather than `results/`. This is fixed (one line).
-6. **Notebook 02** says `evaluation.py` was unavailable and uses its own settings (C=1, default `min_df`, cross-fitted training tags). Its re-run numbers form a **separate protocol** and must not be mixed with `results_overall.csv`.
-7. **`results_by_group.csv`:** the per-group `macro_f1` and `precision_YES` columns are degenerate in single-class groups (precision is 0 in MONO and 1 in CS groups). Only accuracy is meaningful there.
-8. **Partner repository:** 0.711 is described there as the score of "Dilnaz's trained detector". It is a cross-validation estimate of a configuration; no trained model file existed. The partner's combined command uses the heuristic pre-annotator, which its README states correctly.
-9. **No separate paper manuscript** exists in either repository. The comparison above covers the README, the Weeks 7–8 report, the notebooks and the partner's report.
+## 9. Final detector and integration
 
-The historical numbers in README, the Weeks 7–8 report and the partner documents (0.689 / 0.696 / 0.700 / 0.733 stratified; 0.711 vs 0.694 grouped; the group accuracies) all match the stored tables.
+- **Model:** csaware_full + TF-IDF word+char + logistic regression (C=10, balanced), trained on all 6,118 comments. It is saved as `models/cs_detector.joblib` (1.1 MB) with `models/model_card.json`, which records the data hash, the CV estimates for both schemes and the library versions. The file holds scikit-learn objects only, and the n-grams pruned by `min_df` are removed. By default it is not committed to Git; see `models/README.md`.
+- **CLI:** `python src/predict_cs.py "comment" [--explain]`.
+- **Sentiment project:** `src/sentiment_adapter.annotate()` is a drop-in for the heuristic `annotate` and adds a probability and the method name. `integration/sentiment_repo.patch` connects it to the partner repository.
 
-## 8. Final detector and tools
-
-- **Final configuration** (fixed in advance, not tuned): csaware_full + TF-IDF word+char + logistic regression (C=10, balanced). Logistic regression was chosen over the marginally higher SVM because it gives probabilities, which the sentiment project and the CLI need. The CV estimate of a configuration chosen from the same folds is slightly optimistic.
-- `src/cs_detector.py`: fold-safe `fit`, `predict`, `predict_proba_yes`, `explain`, and a portable `save`/`load`. A test confirms that its predictions are identical to the `evaluation.py` path. The saved file holds only scikit-learn and built-in objects, and the n-grams pruned by `min_df` are deleted so that single-comment fragments are not stored.
-- `src/predict_cs.py`: command-line prediction for one or many comments (JSON or CSV output, optional per-token tags).
-- `src/sentiment_adapter.py`: a drop-in `annotate()` for the shared sentiment project. It returns the same keys as the heuristic pre-annotator plus a probability and the method used. `integration/sentiment_repo.patch` applies it to the partner repository; it was tested there with the partner's own `python -m src combined` command.
-- `models/`: the model file is written by the pipeline and is **not present yet** (see `models/README.md`).
-
-## 9. What the rerun adds
-
-`python src/final_pipeline.py --data data/private/df_with_density.csv --folds data/private/folds.csv` produces:
-
-- a check that the counts match 6,118 / 884 / 5,234 and that the folds match `folds.csv`, plus the leakage audit;
-- out-of-fold predictions for four preprocessing variants × two schemes, and a reproduction check against `results_overall.csv` (tolerance 0.0005);
-- paired bootstrap CIs, paired permutation tests with Holm correction and McNemar tests for H1–H2, bootstrap CIs for H3 and C1, and duplicate sensitivity;
-- `results/error_catalog.csv` (no text, pseudonymous IDs), `data/private/error_catalog_with_text.csv`, and a template for manual coding;
-- `results/figures/final_*.png`, `results/final_metrics.json`, `results/hypothesis_results.csv`;
-- `models/cs_detector.joblib` and `models/model_card.json`.
-
-`--full-grid` also reruns all 48 stored configurations with the unchanged `evaluation.py`.
+  In a local copy with the patch applied, the partner's `python -m src combined-report` grouped its 245-comment sentiment holdout by the detector into 141 NO and 104 YES comments. Sentiment macro-F1 was 0.639 and 0.538 respectively (`results/sentiment_integration_check.json`). These are *predicted* code-switch groups on a corpus the detector was not validated on, so the result is exploratory.
 
 ## 10. Limitations
 
-- The labels come from heuristic pre-annotation and are not a fully verified gold standard. Annotation agreement is unmeasured. Known inconsistencies: 19 YES comments with zero annotated switches, and 8 NO comments with MEDIUM/HIGH density.
-- Single seed, untuned hyperparameters, linear models only, no transformer baseline.
-- Precision for YES is below 0.5 under grouped CV. At a 14% base rate the detector is a screening tool, not a labeller.
-- The tagger is crude: the Spearman correlation between predicted and annotated switches is 0.36 (from the Weeks 7–8 report; not re-verifiable without the data). Latin-script Kazakh and Russian are tagged L, not transliterated.
-- The density groups hold about 300 comments each, so subgroup differences of about 0.05 cannot be distinguished.
-- 37 videos from 17 channels; results may not transfer to other genres or platforms.
-- The comparisons are descriptive until the comment-level rerun.
+- The labels are not fully human-verified, and agreement is unmeasured. Errors are concentrated in lower-confidence annotations, so part of the measured error may be label noise.
+- Single seed, untuned linear models, no transformer baseline. The final configuration was chosen from results on the same folds, so its estimate is slightly optimistic.
+- YES precision is 0.45 on unseen videos. Use the detector for screening and analysis, not as ground truth.
+- The tagger is weak (Spearman 0.355 with annotated switches). Latin-script Kazakh and Russian is tagged L, not transliterated. Russian monolingual comments are over-flagged.
+- About 300 comments per density group allow only differences larger than about 0.08 to be detected.
+- 37 videos from 17 channels, selected genres only.
 
 ## 11. Conclusion
 
-Adding word-level language-tag features is the only preprocessing change that consistently improves detection. It improves macro-F1 in all 12 stored configurations and raises recall by about 0.10–0.17 in every density group, at a cost of 1.5–3 points of specificity on monolingual comments. Normalisation alone does not help. The benefit is not concentrated in heavily mixed comments. Under the stricter video-grouped protocol the gain is small relative to fold variability, so the final rerun's paired tests are needed to confirm it. The finished pipeline, CLI and sentiment adapter make that rerun a single command.
+Explicit word-level language-tag features improve Kazakh–Russian code-switch detection over standard preprocessing, and the effect holds on unseen videos, although it is small there (+0.018 macro-F1). The gain comes from recall on code-switched comments at every density level, and it is paid for with more false positives on monolingual, especially Russian, comments. Orthographic normalisation alone gives nothing. The next improvements should target the tagger: diacritic-free Kazakh, Russian words mis-tagged as Kazakh, and transliteration. The project now has a reproducible pipeline, a saved detector, a CLI and a tested bridge to the sentiment study.
+
+## Reproduce
+
+```bash
+python src/final_pipeline.py --data data/private/df_with_density.csv --full-grid   # about 10 minutes on CPU
+python src/check_consistency.py && python -m pytest -q
+```

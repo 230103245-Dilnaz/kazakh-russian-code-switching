@@ -1,0 +1,11 @@
+scheme,fold,n_train,n_test,test_yes,shared_videos,shared_comment_ids,test_texts_also_in_train
+stratified,0,4894,1224,177,37,0,72
+stratified,1,4894,1224,177,37,0,42
+stratified,2,4894,1224,177,37,0,62
+stratified,3,4895,1223,176,37,0,38
+stratified,4,4895,1223,177,37,0,47
+grouped,0,4849,1269,175,0,0,46
+grouped,1,4882,1236,177,0,0,31
+grouped,2,4914,1204,179,0,0,35
+grouped,3,4848,1270,174,0,0,48
+grouped,4,4979,1139,179,0,0,20

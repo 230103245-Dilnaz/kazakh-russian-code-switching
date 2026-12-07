@@ -1,9 +1,9 @@
 diff --git a/partner/src/cs_detector.py b/partner/src/cs_detector.py
 new file mode 100644
-index 0000000..378aec9
+index 0000000..d045d4a
 --- /dev/null
 +++ b/partner/src/cs_detector.py
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,211 @@
 +"""Final Kazakh-Russian code-switch detector (YES / NO).
 +
 +The final configuration is the one reported in the Weeks 7-8 study, fixed before
@@ -17,8 +17,8 @@ index 0000000..378aec9
 +    classifier     : LogisticRegression(C=10, class_weight="balanced")
 +
 +Every learned step (language tagger, vectorisers, scaler, classifier) is fitted
-+on the training comments only. Parameters are identical to `evaluation.py`, and
-+`tests/test_detector.py` checks that the predictions are identical too.
++on the training comments only. Parameters and feature matrices are identical to
++`evaluation.py`; `tests/test_detector.py` checks that the predictions are identical too.
 +
 +The saved artifact is a plain dict of scikit-learn objects and built-in types,
 +so it can be loaded from this repository (`python src/predict_cs.py`) or from a
@@ -99,11 +99,18 @@ index 0000000..378aec9
 +        self.preprocessor_ = CodeSwitchAwarePreprocessor(**self.preprocessor_params).fit(
 +            texts, list(language_labels))
 +        feats = self.preprocessor_.transform(texts)
-+        self.word_vec_ = TfidfVectorizer(**CONFIG["word_tfidf"]).fit(feats["text_csaware"])
-+        self.char_vec_ = TfidfVectorizer(**CONFIG["char_tfidf"]).fit(feats["text_csaware"])
-+        self.tag_vec_ = TfidfVectorizer(**CONFIG["tag_tfidf"]).fit(feats["lang_seq"])
++        # fit_transform (not fit + transform) reproduces evaluation.py bit for bit: the two
++        # paths differ in the last floating-point digit, and the C=10 logistic regression is
++        # sensitive enough for that to flip a few borderline predictions.
++        text, tags = feats["text_csaware"].tolist(), feats["lang_seq"].tolist()
++        self.word_vec_ = TfidfVectorizer(**CONFIG["word_tfidf"])
++        self.char_vec_ = TfidfVectorizer(**CONFIG["char_tfidf"])
++        self.tag_vec_ = TfidfVectorizer(**CONFIG["tag_tfidf"])
++        blocks = [self.word_vec_.fit_transform(text), self.char_vec_.fit_transform(text),
++                  self.tag_vec_.fit_transform(tags)]
 +        self.scaler_ = StandardScaler().fit(self._numeric(feats))
-+        X = self._matrix(feats)
++        blocks.append(sparse.csr_matrix(self.scaler_.transform(self._numeric(feats))))
++        X = sparse.hstack(blocks).tocsr()
 +        self.clf_ = LogisticRegression(**CONFIG["classifier"]).fit(X, labels)
 +        for v in (self.word_vec_, self.char_vec_, self.tag_vec_, self.preprocessor_.vec_):
 +            if v is not None:

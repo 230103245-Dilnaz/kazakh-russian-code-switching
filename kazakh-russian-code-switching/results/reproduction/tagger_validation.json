@@ -1,0 +1,5 @@
+{
+  "spearman_predicted_KR_switches_vs_annotated_switches": 0.355,
+  "spearman_predicted_switch_rate_vs_annotated_density": 0.324,
+  "note": "out-of-fold tagger output (stratified folds), from evaluation.run"
+}

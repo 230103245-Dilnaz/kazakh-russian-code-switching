@@ -16,7 +16,7 @@
 | Public in this repository | Video-level sampling metadata and search queries only |
 | Private (not in Git) | Raw comments, annotated comments, folds, text-bearing outputs |
 
-The counts come from the project README and the Weeks 7–8 report. The stored result tables confirm the modelling-set counts (6,118, 884, 5,234 and the three group sizes): see `results/historical/summary.json`. The counts of 7,483 and 6,982 can be checked only with the private files.
+The annotated file (SHA-256 `7e77da347c4fa5de04da89251921b3858fe9ed7f59d2ed2b8fc9251944c0e5f6`) has 6,982 rows, 21 columns and 37 videos, with no duplicate comment IDs. Its label counts (5,234 NO, 884 YES, 864 UNCLEAR) and the three density-group sizes were confirmed in the final run (`results/final_metrics.json → data_checks`). The figure of 7,483 collected comments comes from the README; the raw collection file was not part of this check.
 
 ## Sampling
 
@@ -41,8 +41,8 @@ The fields are `language_label`, `switch_direction`, `code_switch`, `dominant_la
 
 - **Pre-annotation:** `src/heuristic_annotate.py` classifies words using Kazakh-specific letters, stop-word lists and suffixes, then counts switches. It treats a single minority-language word in a ≥85% majority as a loanword rather than a switch.
 - **Final labels:** the project states that the labels are **not a fully human-verified gold standard**. The share of rows checked by hand and the annotator protocol are not documented in the repository. **Inter-annotator agreement was not measured, and no agreement score exists.**
-- **Density:** density = annotated switches ÷ words. YES comments are grouped as LOW, MEDIUM or HIGH (`density_group`). A missing density occurs only for comments without switches, which form MONO.
-- **Known inconsistencies** (Weeks 7–8 report): 19 YES comments have `final_num_switches = 0`; 8 NO comments have MEDIUM or HIGH density, typically Kazakh text with Russian loanwords. They are kept as labelled. The final pipeline reports both counts in `results/final_metrics.json`.
+- **Density:** `code_switch_density` is the annotated share of switches in the comment, in percent of words. It defines `density_group`; the observed ranges among YES comments are LOW 0–12.5, MEDIUM 12.5–25 and HIGH 25–100. It is close to, but not identical with, `final_num_switches / word_count`. A missing density occurs only for comments without switches, which form MONO. Absolute switch counts run the other way: LOW comments are long and average 3.4 annotated switches, against 1.8 for HIGH.
+- **Known inconsistencies** (Weeks 7–8 report): 19 YES comments have `final_num_switches = 0`; 8 NO comments have MEDIUM or HIGH density, typically Kazakh text with Russian loanwords. The final run confirmed both counts (`results/final_metrics.json`). They are kept as labelled.
 
 ## Modelling preprocessing (`src/preprocessing.py`)
 
@@ -59,7 +59,7 @@ Tagging uses the unfolded token (so Kazakh letters still signal Kazakh), and the
 
 | File | Needed for | Required columns |
 |---|---|---|
-| `df_with_density.csv` | everything comment-level | `comment_id`, `video_id`, `comment_text_clean`, `final_code_switch`, `final_language_label`, `density_group`; recommended: `final_num_switches`, `word_count`, `annotation_confidence`, `channel_name` |
+| `df_with_density.csv` | everything comment-level | `comment_id`, `video_id`, `comment_text_clean`, `final_code_switch`, `final_language_label`, `density_group`; also used: `code_switch_density`, `final_num_switches`, `word_count`, `annotation_confidence`. Other columns: `video_title`, `channel_name`, `comment_text_raw`, `is_reply`, the pre-annotation fields (`language_label`, `switch_direction`, `dominant_language`, `num_switches`, `code_switch`), `final_switch_direction`, and `annotation_notes` (empty) |
 | `folds.csv` | checking the original folds | `comment_id`, `fold_stratified`, `fold_grouped` (`evaluation.py` regenerates them identically) |
 | `comments_raw.jsonl` | the cleaning notebook only | raw API export |
 | `error_categories_manual.csv` | manual error coding | created by the pipeline as a template |

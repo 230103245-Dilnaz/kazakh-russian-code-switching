@@ -40,8 +40,7 @@ def reference_values() -> set[str]:
         df = pd.read_csv(f)
         for c in df.select_dtypes("number").columns:
             vals.update(df[c].dropna().astype(float).tolist())
-    fm = ROOT / "results" / "final_metrics.json"
-    if fm.exists():
+    for fm in [*(ROOT / "results").glob("*.json"), *(ROOT / "results" / "reproduction").glob("*.json")]:
         def walk(o):
             if isinstance(o, dict):
                 for v in o.values():
@@ -60,18 +59,23 @@ def reference_values() -> set[str]:
 
 
 def headline_claims() -> list[tuple[str, str]]:
-    """(document, exact text that must appear)."""
-    cm = pd.read_csv(ROOT / "results/historical/derived_confusion_matrices.csv")
-    ref = cm[(cm.representation == "word+char") & (cm.model == "LR")].set_index(["scheme", "preprocessing"])
-    f = lambda s, p: f"{ref.loc[(s, p), 'macro_f1_fold_mean']:.3f}"  # noqa: E731
+    """(document, exact text that must appear). Uses the comment-level rerun when it exists."""
+    fm = ROOT / "results" / "final_metrics.json"
+    if fm.exists():
+        m = json.loads(fm.read_text(encoding="utf-8"))["metrics"]
+        f = lambda s, p: f"{m[f'{s}|{p}']['macro_f1_fold_mean']:.3f}"  # noqa: E731
+        final = m["grouped|csaware_full"]
+    else:
+        cm = pd.read_csv(ROOT / "results/historical/derived_confusion_matrices.csv")
+        ref = cm[(cm.representation == "word+char") & (cm.model == "LR")].set_index(["scheme", "preprocessing"])
+        f = lambda s, p: f"{ref.loc[(s, p), 'macro_f1_fold_mean']:.3f}"  # noqa: E731
+        final = ref.loc[("grouped", "csaware_full")]
     claims = []
     for doc in ("README.md", "docs/final_report.md"):
         claims += [(doc, "6,118"), (doc, "884"), (doc, "5,234"),
                    (doc, f("stratified", "csaware_full")), (doc, f("grouped", "csaware_full")),
-                   (doc, f("stratified", "standard")), (doc, f("grouped", "standard"))]
-    r = ref.loc[("grouped", "csaware_full")]
-    claims.append(("docs/final_report.md", f"{int(r.TP)}"))
-    claims.append(("docs/final_report.md", f"{int(r.FP)}"))
+                   (doc, f("stratified", "standard")), (doc, f("grouped", "standard")),
+                   (doc, f"{int(final['TP'])}"), (doc, f"{int(final['FP'])}")]
     claims.append(("docs/dataset_card.md", "6,982"))
     claims.append(("docs/dataset_card.md", "7,483"))
     return claims
