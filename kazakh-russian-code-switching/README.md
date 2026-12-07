@@ -81,7 +81,7 @@ results/
   reproduction/           rerun of the 48-configuration grid and comparison with the stored tables
   historical/             tables derived from the stored results
   figures/                final_* (rerun), hist_* (stored results), fig_* (Weeks 7-8)
-models/                   model_card.json, README; cs_detector.joblib is local (see models/README.md)
+models/                   cs_detector.joblib (trained detector), model_card.json, README
 integration/              patch that connects the detector to the sentiment repository
 docs/                     final report, dataset card, hypotheses, error analysis, checklist
 data/sampling/            public video metadata; data/private/ is local only (ignored by Git)
@@ -129,4 +129,4 @@ Set `YOUTUBE_API_KEY` and a private random `ANON_SALT` in the shell before runni
 - Density groups of about 300 comments cannot resolve differences below about 0.08.
 - 37 videos from 17 channels.
 - Linguistic error categories await manual verification.
-- No licence to redistribute comment text is assumed, so comment-level data, text-bearing outputs and (by default) the model file stay out of Git.
+- No licence to redistribute comment text is assumed, so comment-level data and text-bearing outputs stay out of Git.

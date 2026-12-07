@@ -163,7 +163,7 @@ No separate manuscript exists in either repository. The README, the Weeks 7–8 
 
 ## 9. Final detector and integration
 
-- **Model:** csaware_full + TF-IDF word+char + logistic regression (C=10, balanced), trained on all 6,118 comments. It is saved as `models/cs_detector.joblib` (1.1 MB) with `models/model_card.json`, which records the data hash, the CV estimates for both schemes and the library versions. The file holds scikit-learn objects only, and the n-grams pruned by `min_df` are removed. By default it is not committed to Git; see `models/README.md`.
+- **Model:** csaware_full + TF-IDF word+char + logistic regression (C=10, balanced), trained on all 6,118 comments. It is saved as `models/cs_detector.joblib` (1.1 MB) with `models/model_card.json`, which records the data hash, the CV estimates for both schemes and the library versions. The file holds scikit-learn objects only, and the n-grams pruned by `min_df` are removed. It is committed after a vocabulary check: no e-mail addresses, phone numbers or usernames, but it does include public names such as channel or celebrity names (`models/README.md`).
 - **CLI:** `python src/predict_cs.py "comment" [--explain]`.
 - **Sentiment project:** `src/sentiment_adapter.annotate()` is a drop-in for the heuristic `annotate` and adds a probability and the method name. `integration/sentiment_repo.patch` connects it to the partner repository.
 

@@ -20,7 +20,7 @@ Status key: **Done** · **Owner**: an action only you can take.
 | 2 | Locate the labeled data, density groups and CV folds | Done | `df_with_density.csv` supplied by the owner; counts confirmed. Folds regenerated with seed 42; identical to the Weeks 7–8 folds, as shown by the exact reproduction of 36 configurations. `folds.csv` itself was not supplied |
 | 3 | Identify paper vs GitHub inconsistencies; keep protocols separate | Done | Final report §8; `results/historical/consistency_checks.csv`. Stored, rerun and notebook-02 numbers are kept apart |
 | 4 | Reproduce experiments on original data; prevent leakage | Done | 48-configuration rerun: 37 exact, 11 csaware_full within 0.0019 (numerical sensitivity, §4). `results/leakage_audit.csv`: 0 shared videos (grouped), 0 shared IDs; duplicate sensitivity in `results/duplicate_sensitivity.csv` |
-| 5 | Final ML pipeline and saved model | Done | `src/final_pipeline.py`, `src/cs_detector.py`; `models/cs_detector.joblib` (local; publication is your decision), `models/model_card.json` |
+| 5 | Final ML pipeline and saved model | Done | `src/final_pipeline.py`, `src/cs_detector.py`; `models/cs_detector.joblib`, `models/model_card.json` |
 | 6 | Out-of-fold predictions and a real error catalog | Done (categories pending) | `results/oof_predictions.csv` (6,118 rows × 2 schemes × 4 variants); `results/error_catalog.csv` (1,004 errors: reference, prediction, density, length, FP/FN). Linguistic categories need manual verification |
 | 7 | Confusion matrices, preprocessing comparison and density-group charts | Done | `results/figures/final_confusion_matrices.png`, `final_preprocessing_comparison.png`, `final_density_group_performance.png`, `final_error_rate_by_length.png`; historical `hist_*.png` |
 | 8 | Evaluate the original hypotheses | Done | `docs/hypothesis_evaluation.md`, `results/hypothesis_results.csv`: H1 supported, H2 not, H3 not, C1 cost confirmed |
@@ -33,7 +33,6 @@ Status key: **Done** · **Owner**: an action only you can take.
 | 15 | Tests and number consistency | Done | `pytest`: 16 tests; `python src/check_consistency.py` checks every three-decimal number in README and docs against the result files |
 | – | Human–human agreement for code-switch labels | **Not measured** | No second annotation exists; none is reported |
 | – | Manual linguistic coding of errors | Owner | `data/private/error_categories_manual.csv`; procedure in `docs/error_analysis.md` |
-| – | Decide whether to publish the model file | Owner | `models/README.md`, privacy review |
 | – | Presentation / video recording | Owner | Final report §5–§7 and the `final_*` figures |
 
 ## Reproduce
